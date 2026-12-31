@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "Universe": {
+      "title": "Universe",
+      "description": "A shareable, cloud-synced romantic New Year celebration universe containing all editable sections, poems, timeline memories, love letter, garden notes, photo gallery references, and music configuration. Contains no PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator who owns and can edit this universe.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "description": "URL-safe shareable link identifier matching the document ID.",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "couple": {
+          "type": "object",
+          "description": "Couple identity and countdown settings (universeTitle, wordmark, partnerOne, partnerTwo, year, countdownTargetISO, timezoneLabel)."
+        },
+        "opening": {
+          "type": "object",
+          "description": "Opening scene copy (lineOne, lineTwo, prompt, cta)."
+        },
+        "hero": {
+          "type": "object",
+          "description": "Hero heading, subtitle, and post-countdown celebration copy."
+        },
+        "poems": {
+          "type": "object",
+          "description": "Poems section title, subtitle, and bounded list (max 30) of romantic poems."
+        },
+        "story": {
+          "type": "object",
+          "description": "Love story section title, subtitle, and bounded list (max 25) of timeline milestones."
+        },
+        "letter": {
+          "type": "object",
+          "description": "Love letter heading, salutation, bounded paragraphs list (max 30), closing, and signature."
+        },
+        "garden": {
+          "type": "object",
+          "description": "Moonlit garden section title, subtitle, and bounded list (max 24) of interactive blossom notes."
+        },
+        "fireworks": {
+          "type": "object",
+          "description": "Fireworks headline, bounded taglines list (max 12), and CTA label."
+        },
+        "gallery": {
+          "type": "object",
+          "description": "Gallery section title, subtitle, and bounded list (max 30) of photo items."
+        },
+        "surprise": {
+          "type": "object",
+          "description": "Surprise gift box kicker, prompt, reveal message, wish button, and wish heading."
+        },
+        "music": {
+          "type": "object",
+          "description": "Background song title, artist, and optional YouTube or direct audio URL."
+        },
+        "keepsakes": {
+          "type": "object",
+          "description": "Cloud-synced romantic keepsakes bundle (timeline, songDedication, openWhenSix, dreams, bottleMessage, specialDates, vault, liveLetter, balloonWishes, scratchSecret, coupleQuiz, coupleCertificate, loveNotes, anniversary, siteSettings, timeCapsule, extras)."
+        },
+        "starlightEnabled": {
+          "type": "boolean",
+          "description": "Whether gentle starlight rain and shooting stars are enabled."
+        },
+        "reducedMotion": {
+          "type": "boolean",
+          "description": "Whether reduced motion mode is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the universe was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "slug",
+        "couple",
+        "opening",
+        "hero",
+        "poems",
+        "story",
+        "letter",
+        "garden",
+        "fireworks",
+        "gallery",
+        "surprise",
+        "music",
+        "keepsakes",
+        "starlightEnabled",
+        "reducedMotion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Wish": {
+      "title": "Wish",
+      "description": "A romantic 2027 wish managed by the universe owner and displayed read-only beneath a shared universe.",
+      "type": "object",
+      "properties": {
+        "universeId": {
+          "type": "string",
+          "description": "Parent universe document ID.",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the universe owner who manages this wish.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "author": {
+          "type": "string",
+          "description": "Display name shown on the wish card.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "description": "The wish message text.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "Formatted date label displayed on the wish card.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the wish was created."
+        }
+      },
+      "required": [
+        "universeId",
+        "authorUid",
+        "author",
+        "text",
+        "dateLabel",
+        "createdAt"
+      ]
+    },
+    "VoiceNote": {
+      "title": "VoiceNote",
+      "description": "A cloud-synced romantic voice note memory attached to a shared universe so it plays on every device.",
+      "type": "object",
+      "properties": {
+        "universeId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "speaker": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 60 },
+        "mood": { "type": "string" },
+        "note": { "type": "string", "maxLength": 1000 },
+        "duration": { "type": "number" },
+        "waveform": { "type": "array" },
+        "sourceType": { "type": "string" },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "audioDataUrl": { "type": "string", "maxLength": 900000 },
+        "audioUrl": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "universeId",
+        "ownerId",
+        "title",
+        "speaker",
+        "date",
+        "mood",
+        "note",
+        "duration",
+        "waveform",
+        "sourceType",
+        "mimeType",
+        "audioDataUrl",
+        "audioUrl",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/universes/{universeId}": {
+      "schema": {
+        "$ref": "#/entities/Universe"
+      },
+      "description": "Stores shareable romantic universe configurations and keepsakes. Single-doc get is public by exact shareable ID (no PII stored); list and write operations are restricted to the authenticated verified owner."
+    },
+    "/universes/{universeId}/wishes/{wishId}": {
+      "schema": {
+        "$ref": "#/entities/Wish"
+      },
+      "description": "Stores owner-managed 2027 wishes attached to a specific universe. Scoped by universeId; public read; create, update, and delete restricted to the parent universe owner."
+    },
+    "/universes/{universeId}/voiceNotes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/VoiceNote"
+      },
+      "description": "Stores cloud-synced voice note audio memories attached to a specific universe so they play across all devices. Public read; create and delete restricted to parent universe owner."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Remix Our New Year Universe 2027",
+  "description": "A cinematic 3D interactive romantic celebration welcoming 2027 together with a live Bangladesh countdown, love story timeline, animated letter, moonlit garden, fireworks skyline, photo gallery, and wish box.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

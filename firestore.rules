@@ -1,0 +1,498 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable Hardened Global Helpers
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUniverseSlug(id) {
+      return id is string && id.size() >= 3 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidMapList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    // ------------------------------------------------------------------
+    // Section Validation Blueprints (no existing()/diff() inside helpers)
+    // ------------------------------------------------------------------
+    function isValidCouple(c) {
+      return c is map
+        && c.keys().hasAll(['universeTitle', 'wordmark', 'partnerOne', 'partnerTwo', 'year', 'countdownTargetISO', 'timezoneLabel'])
+        && c.keys().hasOnly(['universeTitle', 'wordmark', 'partnerOne', 'partnerTwo', 'year', 'countdownTargetISO', 'timezoneLabel'])
+        && isBoundedString(c.universeTitle, 1, 120)
+        && isBoundedString(c.wordmark, 1, 40)
+        && isBoundedString(c.partnerOne, 1, 60)
+        && isBoundedString(c.partnerTwo, 1, 60)
+        && c.year is int && c.year >= 2000 && c.year <= 2100
+        && isBoundedString(c.countdownTargetISO, 4, 64)
+        && isBoundedString(c.timezoneLabel, 1, 80);
+    }
+
+    function isValidOpening(o) {
+      return o is map
+        && o.keys().hasAll(['lineOne', 'lineTwo', 'prompt', 'cta'])
+        && o.keys().hasOnly(['lineOne', 'lineTwo', 'prompt', 'cta'])
+        && isBoundedString(o.lineOne, 0, 220)
+        && isBoundedString(o.lineTwo, 0, 220)
+        && isBoundedString(o.prompt, 0, 160)
+        && isBoundedString(o.cta, 1, 60);
+    }
+
+    function isValidHero(h) {
+      return h is map
+        && h.keys().hasAll(['heading', 'subtitle', 'celebrationHeading', 'celebrationMessage'])
+        && h.keys().hasOnly(['heading', 'subtitle', 'celebrationHeading', 'celebrationMessage'])
+        && isBoundedString(h.heading, 1, 140)
+        && isBoundedString(h.subtitle, 0, 320)
+        && isBoundedString(h.celebrationHeading, 0, 140)
+        && isBoundedString(h.celebrationMessage, 0, 500);
+    }
+
+    function isValidPoems(p) {
+      return p is map
+        && p.keys().hasAll(['title', 'subtitle', 'items'])
+        && p.keys().hasOnly(['title', 'subtitle', 'items'])
+        && isBoundedString(p.title, 0, 120)
+        && isBoundedString(p.subtitle, 0, 300)
+        && isValidMapList(p.items, 30);
+    }
+
+    function isValidStory(s) {
+      return s is map
+        && s.keys().hasAll(['title', 'subtitle', 'milestones'])
+        && s.keys().hasOnly(['title', 'subtitle', 'milestones'])
+        && isBoundedString(s.title, 0, 120)
+        && isBoundedString(s.subtitle, 0, 320)
+        && isValidMapList(s.milestones, 25);
+    }
+
+    function isValidLetter(l) {
+      return l is map
+        && l.keys().hasAll(['heading', 'salutation', 'paragraphs', 'closing', 'signature'])
+        && l.keys().hasOnly(['heading', 'salutation', 'paragraphs', 'closing', 'signature'])
+        && isBoundedString(l.heading, 0, 120)
+        && isBoundedString(l.salutation, 0, 80)
+        && isValidStringList(l.paragraphs, 30)
+        && isBoundedString(l.closing, 0, 120)
+        && isBoundedString(l.signature, 0, 80);
+    }
+
+    function isValidGarden(g) {
+      return g is map
+        && g.keys().hasAll(['title', 'subtitle', 'blossoms'])
+        && g.keys().hasOnly(['title', 'subtitle', 'blossoms'])
+        && isBoundedString(g.title, 0, 120)
+        && isBoundedString(g.subtitle, 0, 320)
+        && isValidMapList(g.blossoms, 24);
+    }
+
+    function isValidFireworks(f) {
+      return f is map
+        && f.keys().hasAll(['headline', 'lines', 'cta'])
+        && f.keys().hasOnly(['headline', 'lines', 'cta'])
+        && isBoundedString(f.headline, 0, 120)
+        && isValidStringList(f.lines, 12)
+        && isBoundedString(f.cta, 1, 60);
+    }
+
+    function isValidGallery(g) {
+      return g is map
+        && g.keys().hasAll(['title', 'subtitle', 'photos'])
+        && g.keys().hasOnly(['title', 'subtitle', 'photos'])
+        && isBoundedString(g.title, 0, 120)
+        && isBoundedString(g.subtitle, 0, 320)
+        && isValidMapList(g.photos, 30);
+    }
+
+    function isValidSurprise(s) {
+      return s is map
+        && s.keys().hasAll(['kicker', 'prompt', 'revealMessage', 'wishButton', 'wishHeading'])
+        && s.keys().hasOnly(['kicker', 'prompt', 'revealMessage', 'wishButton', 'wishHeading'])
+        && isBoundedString(s.kicker, 0, 120)
+        && isBoundedString(s.prompt, 0, 260)
+        && isBoundedString(s.revealMessage, 0, 260)
+        && isBoundedString(s.wishButton, 1, 80)
+        && isBoundedString(s.wishHeading, 0, 120);
+    }
+
+    function isValidMusic(m) {
+      return m is map
+        && m.keys().hasAll(['title', 'artist', 'customAudioUrl'])
+        && m.keys().hasOnly(['title', 'artist', 'customAudioUrl'])
+        && isBoundedString(m.title, 0, 120)
+        && isBoundedString(m.artist, 0, 120)
+        && isBoundedString(m.customAudioUrl, 0, 500);
+    }
+
+    function isValidVault(v) {
+      return v is map
+        && v.keys().hasAll(['code', 'hint', 'secretTitle', 'secretMessage'])
+        && v.keys().hasOnly(['code', 'hint', 'secretTitle', 'secretMessage'])
+        && isBoundedString(v.code, 1, 80)
+        && isBoundedString(v.hint, 0, 200)
+        && isBoundedString(v.secretTitle, 0, 160)
+        && isBoundedString(v.secretMessage, 0, 2000);
+    }
+
+    function isValidScratchSecret(s) {
+      return s is map
+        && s.keys().hasAll(['secretTitle', 'secretMessage'])
+        && s.keys().hasOnly(['secretTitle', 'secretMessage'])
+        && isBoundedString(s.secretTitle, 0, 160)
+        && isBoundedString(s.secretMessage, 0, 2000);
+    }
+
+    function isValidCoupleQuiz(q) {
+      return q is map
+        && q.keys().hasAll(['title', 'subtitle', 'completionMessage', 'questions'])
+        && q.keys().hasOnly(['title', 'subtitle', 'completionMessage', 'questions'])
+        && isBoundedString(q.title, 0, 140)
+        && isBoundedString(q.subtitle, 0, 320)
+        && isBoundedString(q.completionMessage, 0, 600)
+        && isValidMapList(q.questions, 40);
+    }
+
+    function isValidCoupleCertificate(c) {
+      return c is map
+        && c.keys().hasAll([
+          'badge', 'title', 'subtitle', 'promiseText', 'issuedDate',
+          'certificateNo', 'sealLabel', 'partnerOneSignature',
+          'partnerTwoSignature', 'partnerOneLabel', 'partnerTwoLabel'
+        ])
+        && c.keys().hasOnly([
+          'badge', 'title', 'subtitle', 'promiseText', 'issuedDate',
+          'certificateNo', 'sealLabel', 'partnerOneSignature',
+          'partnerTwoSignature', 'partnerOneLabel', 'partnerTwoLabel'
+        ])
+        && isBoundedString(c.badge, 0, 120)
+        && isBoundedString(c.title, 0, 140)
+        && isBoundedString(c.subtitle, 0, 220)
+        && isBoundedString(c.promiseText, 0, 1200)
+        && isBoundedString(c.issuedDate, 0, 80)
+        && isBoundedString(c.certificateNo, 0, 64)
+        && isBoundedString(c.sealLabel, 0, 60)
+        && isBoundedString(c.partnerOneSignature, 0, 80)
+        && isBoundedString(c.partnerTwoSignature, 0, 80)
+        && isBoundedString(c.partnerOneLabel, 0, 80)
+        && isBoundedString(c.partnerTwoLabel, 0, 80);
+    }
+
+    function isValidAnniversary(a) {
+      return a is map
+        && a.keys().hasAll([
+          'title', 'subtitle', 'startDate', 'headlineLabel',
+          'anniversaryNote', 'celebrationBanner', 'showHeartbeats', 'milestones'
+        ])
+        && a.keys().hasOnly([
+          'title', 'subtitle', 'startDate', 'headlineLabel',
+          'anniversaryNote', 'celebrationBanner', 'showHeartbeats', 'milestones'
+        ])
+        && isBoundedString(a.title, 0, 140)
+        && isBoundedString(a.subtitle, 0, 320)
+        && isBoundedString(a.startDate, 4, 32)
+        && isBoundedString(a.headlineLabel, 0, 120)
+        && isBoundedString(a.anniversaryNote, 0, 1500)
+        && isBoundedString(a.celebrationBanner, 0, 300)
+        && a.showHeartbeats is bool
+        && isValidMapList(a.milestones, 30);
+    }
+
+    function isValidSiteSettings(s) {
+      return s is map
+        && s.keys().hasAll([
+          'passcodeEnabled', 'passcode', 'passcodeHint', 'passcodeTitle',
+          'passcodeSubtitle', 'defaultLanguage', 'hiddenSections'
+        ])
+        && s.keys().hasOnly([
+          'passcodeEnabled', 'passcode', 'passcodeHint', 'passcodeTitle',
+          'passcodeSubtitle', 'defaultLanguage', 'hiddenSections',
+          'dismissedVoicePresets'
+        ])
+        && s.passcodeEnabled is bool
+        && isBoundedString(s.passcode, 0, 60)
+        && isBoundedString(s.passcodeHint, 0, 160)
+        && isBoundedString(s.passcodeTitle, 0, 120)
+        && isBoundedString(s.passcodeSubtitle, 0, 260)
+        && (s.defaultLanguage == 'en' || s.defaultLanguage == 'bn')
+        && isValidStringList(s.hiddenSections, 20)
+        && (!('dismissedVoicePresets' in s) || isValidStringList(s.dismissedVoicePresets, 12));
+    }
+
+    function isValidTimeCapsule(t) {
+      return t is map
+        && t.keys().hasAll([
+          'title', 'subtitle', 'unlockDateISO', 'lockedMessage',
+          'sealLabel', 'letterTitle', 'letterBody', 'signature'
+        ])
+        && t.keys().hasOnly([
+          'title', 'subtitle', 'unlockDateISO', 'lockedMessage',
+          'sealLabel', 'letterTitle', 'letterBody', 'signature'
+        ])
+        && isBoundedString(t.title, 0, 140)
+        && isBoundedString(t.subtitle, 0, 320)
+        && isBoundedString(t.unlockDateISO, 4, 64)
+        && isBoundedString(t.lockedMessage, 0, 800)
+        && isBoundedString(t.sealLabel, 0, 32)
+        && isBoundedString(t.letterTitle, 0, 140)
+        && isBoundedString(t.letterBody, 0, 6000)
+        && isBoundedString(t.signature, 0, 100);
+    }
+
+    function isValidExtras(e) {
+      return e is map
+        && e.keys().hasAll(['vouchers', 'dateOptions', 'fortunes', 'moods'])
+        && e.keys().hasOnly(['vouchers', 'dateOptions', 'fortunes', 'moods'])
+        && isValidMapList(e.vouchers, 24)
+        && isValidMapList(e.dateOptions, 20)
+        && isValidStringList(e.fortunes, 50)
+        && isValidMapList(e.moods, 14);
+    }
+
+    function isValidKeepsakes(k) {
+      return k is map
+        && k.keys().hasAll([
+          'timeline', 'songDedication', 'openWhenSix', 'dreams',
+          'bottleMessage', 'specialDates', 'vault', 'liveLetter',
+          'balloonWishes', 'scratchSecret', 'coupleQuiz', 'coupleCertificate',
+          'loveNotes'
+        ])
+        && k.keys().hasOnly([
+          'timeline', 'songDedication', 'openWhenSix', 'dreams',
+          'bottleMessage', 'specialDates', 'vault', 'liveLetter',
+          'balloonWishes', 'scratchSecret', 'coupleQuiz', 'coupleCertificate',
+          'loveNotes', 'anniversary', 'siteSettings', 'timeCapsule', 'extras'
+        ])
+        && isValidMapList(k.timeline, 50)
+        && isBoundedString(k.songDedication, 0, 2000)
+        && isValidMapList(k.openWhenSix, 20)
+        && isValidMapList(k.dreams, 80)
+        && isBoundedString(k.bottleMessage, 0, 4000)
+        && k.specialDates is map && k.specialDates.keys().size() <= 100
+        && isValidVault(k.vault)
+        && isBoundedString(k.liveLetter, 0, 8000)
+        && isValidMapList(k.balloonWishes, 80)
+        && isValidScratchSecret(k.scratchSecret)
+        && isValidCoupleQuiz(k.coupleQuiz)
+        && isValidCoupleCertificate(k.coupleCertificate)
+        && isValidMapList(k.loveNotes, 120)
+        && (!('anniversary' in k) || isValidAnniversary(k.anniversary))
+        && (!('siteSettings' in k) || isValidSiteSettings(k.siteSettings))
+        && (!('timeCapsule' in k) || isValidTimeCapsule(k.timeCapsule))
+        && (!('extras' in k) || isValidExtras(k.extras));
+    }
+
+    function isValidUniverse(data, universeId) {
+      return data.keys().hasAll([
+          'ownerId', 'slug', 'couple', 'opening', 'hero', 'poems', 'story',
+          'letter', 'garden', 'fireworks', 'gallery', 'surprise', 'music',
+          'keepsakes', 'starlightEnabled', 'reducedMotion', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'slug', 'couple', 'opening', 'hero', 'poems', 'story',
+          'letter', 'garden', 'fireworks', 'gallery', 'surprise', 'music',
+          'keepsakes', 'starlightEnabled', 'reducedMotion', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidUniverseSlug(data.slug)
+        && data.slug == universeId
+        && isValidCouple(data.couple)
+        && isValidOpening(data.opening)
+        && isValidHero(data.hero)
+        && isValidPoems(data.poems)
+        && isValidStory(data.story)
+        && isValidLetter(data.letter)
+        && isValidGarden(data.garden)
+        && isValidFireworks(data.fireworks)
+        && isValidGallery(data.gallery)
+        && isValidSurprise(data.surprise)
+        && isValidMusic(data.music)
+        && isValidKeepsakes(data.keepsakes)
+        && data.starlightEnabled is bool
+        && data.reducedMotion is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWish(data, universeId) {
+      return data.keys().hasAll(['universeId', 'authorUid', 'author', 'text', 'dateLabel', 'createdAt'])
+        && data.keys().hasOnly(['universeId', 'authorUid', 'author', 'text', 'dateLabel', 'createdAt'])
+        && isValidUniverseSlug(data.universeId)
+        && data.universeId == universeId
+        && isValidId(data.authorUid)
+        && isBoundedString(data.author, 1, 80)
+        && isBoundedString(data.text, 1, 500)
+        && isBoundedString(data.dateLabel, 1, 40)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVoiceNote(data, universeId) {
+      return data.keys().hasAll([
+          'universeId', 'ownerId', 'title', 'speaker', 'date', 'mood',
+          'note', 'duration', 'waveform', 'sourceType', 'mimeType',
+          'audioDataUrl', 'audioUrl', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'universeId', 'ownerId', 'title', 'speaker', 'date', 'mood',
+          'note', 'duration', 'waveform', 'sourceType', 'mimeType',
+          'audioDataUrl', 'audioUrl', 'createdAt'
+        ])
+        && isValidUniverseSlug(data.universeId)
+        && data.universeId == universeId
+        && isValidId(data.ownerId)
+        && isBoundedString(data.title, 1, 120)
+        && isBoundedString(data.speaker, 0, 80)
+        && isBoundedString(data.date, 0, 60)
+        && (data.mood == 'Tender' || data.mood == 'Joyful' || data.mood == 'Midnight' || data.mood == 'Promise')
+        && isBoundedString(data.note, 0, 1000)
+        && (data.duration is int || data.duration is float) && data.duration > 0 && data.duration <= 3600
+        && data.waveform is list && data.waveform.size() <= 64
+        && (data.sourceType == 'recorded' || data.sourceType == 'uploaded')
+        && isBoundedString(data.mimeType, 0, 80)
+        && isBoundedString(data.audioDataUrl, 0, 900000)
+        && isBoundedString(data.audioUrl, 0, 600)
+        && (data.audioDataUrl.size() > 0 || data.audioUrl.size() > 0)
+        && data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // /universes/{universeId} — Shareable Romantic Universe Documents
+    // ------------------------------------------------------------------
+    match /universes/{universeId} {
+      // Public single-document read by exact shareable ID (zero PII stored in doc)
+      allow get: if isValidUniverseSlug(universeId);
+
+      // List strictly scoped to the authenticated owner (no cross-user enumeration)
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Owner creates their universe with verified email & server timestamps
+      allow create: if isVerifiedUser()
+        && isValidUniverseSlug(universeId)
+        && isValidUniverse(incoming(), universeId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-based update: Owner edits content; ownerId, slug, createdAt immutable
+      allow update: if isVerifiedUser()
+        && isValidUniverseSlug(universeId)
+        && isValidUniverse(incoming(), universeId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update full or partial universe content (including keepsakes)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'couple', 'opening', 'hero', 'poems', 'story', 'letter',
+            'garden', 'fireworks', 'gallery', 'surprise', 'music',
+            'keepsakes', 'starlightEnabled', 'reducedMotion', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidUniverseSlug(universeId)
+        && existing().ownerId == request.auth.uid;
+
+      // ----------------------------------------------------------------
+      // /universes/{universeId}/wishes/{wishId} — Owner-Managed Wishes
+      // ----------------------------------------------------------------
+      match /wishes/{wishId} {
+        allow get: if isValidUniverseSlug(universeId)
+          && isValidId(wishId)
+          && exists(/databases/$(database)/documents/universes/$(universeId));
+
+        // Scoped strictly to parent universeId (no get() in list for quota efficiency)
+        allow list: if resource.data.universeId == universeId;
+
+        // Strictly parent universe owner can create wishes from the Admin Panel
+        allow create: if isVerifiedUser()
+          && isValidUniverseSlug(universeId)
+          && isValidId(wishId)
+          && isValidWish(incoming(), universeId)
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/universes/$(universeId)).data.ownerId == request.auth.uid;
+
+        // Action-based update: Strictly parent universe owner can edit wish text/author/dateLabel
+        allow update: if isVerifiedUser()
+          && isValidUniverseSlug(universeId)
+          && isValidId(wishId)
+          && isValidWish(incoming(), universeId)
+          && incoming().universeId == existing().universeId
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['author', 'text', 'dateLabel'])
+          && get(/databases/$(database)/documents/universes/$(universeId)).data.ownerId == request.auth.uid;
+
+        // Strictly parent universe owner can delete a wish
+        allow delete: if isVerifiedUser()
+          && isValidUniverseSlug(universeId)
+          && isValidId(wishId)
+          && get(/databases/$(database)/documents/universes/$(universeId)).data.ownerId == request.auth.uid;
+      }
+
+      // ----------------------------------------------------------------
+      // /universes/{universeId}/voiceNotes/{noteId} — Cloud Voice Notes
+      // ----------------------------------------------------------------
+      match /voiceNotes/{noteId} {
+        allow get: if isValidUniverseSlug(universeId)
+          && isValidId(noteId)
+          && exists(/databases/$(database)/documents/universes/$(universeId));
+
+        // Scoped strictly to parent universeId (no get() in list for quota efficiency)
+        allow list: if resource.data.universeId == universeId;
+
+        // Strictly parent universe owner can upload voice notes
+        allow create: if isVerifiedUser()
+          && isValidUniverseSlug(universeId)
+          && isValidId(noteId)
+          && isValidVoiceNote(incoming(), universeId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/universes/$(universeId)).data.ownerId == request.auth.uid;
+
+        // Strictly parent universe owner can delete voice notes
+        allow delete: if isVerifiedUser()
+          && isValidUniverseSlug(universeId)
+          && isValidId(noteId)
+          && get(/databases/$(database)/documents/universes/$(universeId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
